@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Onkoloji Tedavi Tercihleri</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background-color: #f8fafc;
+            color: #334155;
+            padding-bottom: 120px; /* Sabit alt menü için daha fazla boşluk */
+        }
+
+        /* Smooth Transition */
+        .step-content {
+            display: none;
+            animation: fadeIn 0.4s ease-out;
+        }
+        .step-content.active {
+            display: block;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* LIKERT SCALE (Mobil Dostu) */
+        .likert-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            padding: 8px 0;
+        }
+        .likert-option input { display: none; }
+        .likert-label {
+            width: 44px; height: 44px;
+            border-radius: 12px;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: bold; font-size: 1.2rem;
+            background-color: white; border: 2px solid #cbd5e1;
+            color: #94a3b8; cursor: pointer; transition: all 0.2s;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        .likert-option input:checked + .likert-label {
+            background-color: #0f766e; border-color: #0f766e; color: white;
+            transform: translateY(-2px); box-shadow: 0 4px 10px rgba(15, 118, 110, 0.3);
+        }
+
+        /* CARD SELECTION */
+        .select-card input { display: none; }
+        .select-card-label {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            padding: 1rem; background: white; border: 2px solid #e2e8f0;
+            border-radius: 1rem; cursor: pointer; transition: all 0.2s;
+            min-height: 100px;
+        }
+        .select-card input:checked + .select-card-label {
+            background-color: #f0fdfa; border-color: #0f766e; color: #0f766e;
+            font-weight: bold; box-shadow: 0 4px 6px -1px rgba(15, 118, 110, 0.2); border-width: 2px;
+        }
+
+        /* AGE SLIDER */
+        input[type=range] { -webkit-appearance: none; background: transparent; width: 100%; }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none; height: 32px; width: 32px;
+            border-radius: 50%; background: #0f766e; cursor: pointer;
+            margin-top: -14px; box-shadow: 0 2px 6px rgba(0,0,0,0.3); border: 2px solid white;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%; height: 6px; cursor: pointer;
+            background: #cbd5e1; border-radius: 3px;
+        }
+
+        /* BOTTOM NAV BAR */
+        .bottom-nav {
+            position: fixed; bottom: 0; left: 0; right: 0;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 1rem;
+            box-shadow: 0 -4px 20px rgba(0,0,0,0.05);
+            z-index: 50;
+            display: flex; justify-content: space-between; align-items: center;
+            padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+            border-top: 1px solid #f1f5f9;
+        }
+
+        /* SCROLL INDICATOR */
+        .scroll-down-indicator {
+            position: fixed;
+            bottom: 100px; /* Nav barın hemen üstü */
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 40;
+            background: rgba(15, 118, 110, 0.9);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            pointer-events: none; /* Tıklamayı engelleme, arkasındakine tıklanabilsin */
+            opacity: 0;
+            transition: opacity 0.3s;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .scroll-down-indicator.visible {
+            opacity: 1;
+            animation: bounce 2s infinite;
+        }
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% {transform: translateX(-50%) translateY(0);}
+            40% {transform: translateX(-50%) translateY(-5px);}
+            60% {transform: translateX(-50%) translateY(-3px);}
+        }
+
+        /* DISABLED BUTTON STYLE */
+        .btn-disabled {
+            background-color: #cbd5e1 !important; /* Slate-300 */
+            color: #94a3b8 !important; /* Slate-400 */
+            pointer-events: none;
+            box-shadow: none !important;
+        }
+    </style>
+</head>
+<body class="text-slate-700">
+
+    <!-- TOP BAR -->
+    <div class="fixed top-0 left-0 w-full bg-white z-40 shadow-sm transition-transform duration-300" id="topBar">
+        <div class="w-full bg-slate-200 h-1.5">
+            <div id="progressBar" class="bg-teal-600 h-1.5 transition-all duration-500" style="width: 0%"></div>
+        </div>
+        <div class="px-4 py-3 flex justify-between items-center">
+            <span class="text-xs font-bold text-slate-400 uppercase tracking-widest" id="stepIndicator">Giriş</span>
+            <div class="text-teal-700 font-bold text-sm"><i class="fa-solid fa-notes-medical mr-1"></i> Onko-Anket</div>
+        </div>
+    </div>
+
+    <!-- SCROLL INDICATOR -->
+    <div id="scrollIndicator" class="scroll-down-indicator">
+        <span>Aşağı Kaydır</span> <i class="fa-solid fa-arrow-down"></i>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <main class="w-full max-w-lg mx-auto px-4 pt-20">
+
+        <!-- STEP 0: INTRO -->
+        <div id="step-0" class="step-content active text-center">
+            <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 mt-4">
+                <div class="w-20 h-20 bg-teal-50 rounded-full flex items-center justify-center mx-auto mb-6 text-teal-600 text-3xl animate-bounce">
+                    <i class="fa-solid fa-hand-holding-medical"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-slate-800 mb-3">Tedavi Tercihleri Anketi</h1>
+                <p class="text-slate-600 mb-6 leading-relaxed text-sm">
+                    Merhaba, kanser tedavinizde <strong>yapay zeka</strong> kullanımına yönelik güveninizi ölçmek istiyoruz.
+                    <br><br>
+                    Yaklaşık <strong>3 dakika</strong> sürer. Lütfen soruları aşağıya doğru kaydırarak cevaplayınız.
+                </p>
+                <div class="p-3 bg-blue-50 rounded-xl text-blue-800 text-xs font-semibold mb-2">
+                    <i class="fa-solid fa-mobile-screen mr-1"></i> Telefonunuzdan kolayca doldurabilirsiniz.
+                </div>
+            </div>
+            
+            <button onclick="nextStep(1)" class="w-full mt-6 bg-teal-600 hover:bg-teal-700 text-white font-bold py-4 rounded-2xl shadow-lg shadow-teal-200 transition transform active:scale-95 text-lg">
+                Ankete Başla <i class="fa-solid fa-arrow-right ml-2"></i>
+            </button>
+        </div>
+
+        <!-- STEP 1: DEMOGRAPHICS -->
+        <div id="step-1" class="step-content">
+            <div class="text-center mb-6">
+                <h2 class="text-2xl font-bold text-slate-800">Sizi Tanıyalım</h2>
+                <p class="text-sm text-slate-500">Analiz için genel bilgileriniz gereklidir.</p>
+            </div>
+
+            <div class="space-y-6">
+                <!-- Age -->
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
+                    <label class="block text-slate-500 font-bold mb-2 text-center text-sm uppercase">Yaşınız</label>
+                    <div class="flex items-center justify-center gap-4 mb-4">
+                        <button onclick="adjustAge(-1)" class="w-10 h-10 rounded-full bg-slate-100 text-slate-600 font-bold text-xl active:bg-slate-200">-</button>
+                        <span id="ageDisplay" class="text-5xl font-bold text-teal-600 w-24 text-center">55</span>
+                        <button onclick="adjustAge(1)" class="w-10 h-10 rounded-full bg-slate-100 text-slate-600 font-bold text-xl active:bg-slate-200">+</button>
+                    </div>
+                    <input type="range" id="ageInput" min="18" max="90" value="55" oninput="updateAgeDisplay(this.value)">
+                </div>
+
+                <!-- Gender -->
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100" id="group_gender">
+                    <label class="block text-slate-500 font-bold mb-3 text-center text-sm uppercase">Cinsiyet <span class="text-red-400">*</span></label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <label class="select-card">
+                            <input type="radio" name="gender" value="Kadin" onchange="checkValidation()">
+                            <div class="select-card-label">
+                                <i class="fa-solid fa-venus text-2xl mb-1 text-pink-400"></i>
+                                <span>Kadın</span>
+                            </div>
+                        </label>
+                        <label class="select-card">
+                            <input type="radio" name="gender" value="Erkek" onchange="checkValidation()">
+                            <div class="select-card-label">
+                                <i class="fa-solid fa-mars text-2xl mb-1 text-blue-400"></i>
+                                <span>Erkek</span>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Education -->
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100" id="group_education">
+                    <label class="block text-slate-500 font-bold mb-3 text-center text-sm uppercase">Eğitim <span class="text-red-400">*</span></label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <label class="select-card"><input type="radio" name="education" value="Ilkokul" onchange="checkValidation()"><div class="select-card-label">İlkokul</div></label>
+                        <label class="select-card"><input type="radio" name="education" value="Lise" onchange="checkValidation()"><div class="select-card-label">Lise</div></label>
+                        <label class="select-card"><input type="radio" name="education" value="Universite" onchange="checkValidation()"><div class="select-card-label">Üniversite</div></label>
+                        <label class="select-card"><input type="radio" name="education" value="Lisansustu" onchange="checkValidation()"><div class="select-card-label">Y.Lisans+</div></label>
+                    </div>
+                </div>
+
+                 <!-- Cancer History -->
+                 <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100" id="group_history">
+                    <label class="block text-slate-500 font-bold mb-3 text-center text-sm uppercase leading-tight">Daha önce kanser tedavisi gördünüz mü? <span class="text-red-400">*</span></label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <label class="select-card">
+                            <input type="radio" name="cancer_history" value="Evet" onchange="checkValidation()">
+                            <div class="select-card-label text-teal-600"><i class="fa-solid fa-check text-2xl mb-1"></i> Evet</div>
+                        </label>
+                        <label class="select-card">
+                            <input type="radio" name="cancer_history" value="Hayir" onchange="checkValidation()">
+                            <div class="select-card-label text-slate-400"><i class="fa-solid fa-xmark text-2xl mb-1"></i> Hayır</div>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- STEP 2: KNOWLEDGE -->
+        <div id="step-2" class="step-content">
+            <div class="text-center mb-6">
+                <span class="text-xs font-bold text-indigo-500 uppercase tracking-widest">Bölüm 2/5</span>
+                <h2 class="text-2xl font-bold text-slate-800">Bilgi Düzeyi</h2>
+                <p class="text-sm text-slate-500 px-4">Yapay zeka teknolojilerine ne kadar aşinasınız?</p>
+            </div>
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 space-y-6" id="knowledgeQuestions"></div>
+        </div>
+
+        <!-- SCENARIO 1 -->
+        <div id="step-3" class="step-content">
+            <div class="sticky top-14 z-30 bg-red-50 p-4 rounded-xl border border-red-100 mb-6 text-center shadow-sm">
+                <span class="bg-red-200 text-red-800 px-2 py-0.5 rounded text-[10px] font-bold uppercase mb-1 inline-block">Senaryo 1</span>
+                <h3 class="text-lg font-bold text-red-700 leading-tight">Tam Otonom (Sadece YZ)</h3>
+                <p class="text-red-600 text-xs mt-1">Kararı <strong>sadece Yapay Zeka</strong> verir.</p>
+                <div class="mt-2 text-red-500 text-2xl"><i class="fa-solid fa-robot animate-pulse"></i></div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 space-y-8" id="scenario1Questions"></div>
+        </div>
+
+        <!-- SCENARIO 2 -->
+        <div id="step-4" class="step-content">
+            <div class="sticky top-14 z-30 bg-orange-50 p-4 rounded-xl border border-orange-100 mb-6 text-center shadow-sm">
+                <span class="bg-orange-200 text-orange-800 px-2 py-0.5 rounded text-[10px] font-bold uppercase mb-1 inline-block">Senaryo 2</span>
+                <h3 class="text-lg font-bold text-orange-700 leading-tight">YZ Önerir, Dr Onaylar</h3>
+                <p class="text-orange-600 text-xs mt-1">Yapay zeka önerir, <strong>doktor onaylar</strong>.</p>
+                <div class="mt-2 text-orange-500 text-2xl flex justify-center gap-2">
+                    <i class="fa-solid fa-robot opacity-50"></i> <i class="fa-solid fa-arrow-right text-sm pt-1"></i> <i class="fa-solid fa-user-doctor"></i>
+                </div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 space-y-8" id="scenario2Questions"></div>
+        </div>
+
+        <!-- SCENARIO 3 -->
+        <div id="step-5" class="step-content">
+            <div class="sticky top-14 z-30 bg-teal-50 p-4 rounded-xl border border-teal-100 mb-6 text-center shadow-sm">
+                <span class="bg-teal-200 text-teal-800 px-2 py-0.5 rounded text-[10px] font-bold uppercase mb-1 inline-block">Senaryo 3</span>
+                <h3 class="text-lg font-bold text-teal-700 leading-tight">Dr Verir, YZ Denetler</h3>
+                <p class="text-teal-600 text-xs mt-1">Doktor karar verir, <strong>YZ sağlamasını yapar</strong>.</p>
+                <div class="mt-2 text-teal-600 text-2xl flex justify-center gap-2">
+                    <i class="fa-solid fa-user-doctor"></i> <i class="fa-solid fa-arrow-right text-sm pt-1"></i> <i class="fa-solid fa-robot opacity-80"></i>
+                </div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 space-y-8" id="scenario3Questions"></div>
+        </div>
+
+        <!-- SCENARIO 4 -->
+        <div id="step-6" class="step-content">
+            <div class="sticky top-14 z-30 bg-blue-50 p-4 rounded-xl border border-blue-100 mb-6 text-center shadow-sm">
+                <span class="bg-blue-200 text-blue-800 px-2 py-0.5 rounded text-[10px] font-bold uppercase mb-1 inline-block">Senaryo 4</span>
+                <h3 class="text-lg font-bold text-blue-700 leading-tight">Sadece Hekim</h3>
+                <p class="text-blue-600 text-xs mt-1">Yapay zeka yok. <strong>Sadece Doktor</strong>.</p>
+                <div class="mt-2 text-blue-600 text-2xl"><i class="fa-solid fa-user-doctor"></i></div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 space-y-8" id="scenario4Questions"></div>
+        </div>
+
+        <!-- STEP 7: OUTRO -->
+        <div id="step-7" class="step-content text-center pt-8">
+            <div class="bg-white p-6 rounded-3xl shadow-lg border-t-4 border-green-500">
+                <div class="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4 text-green-600 text-4xl animate-bounce">
+                    <i class="fa-solid fa-check"></i>
+                </div>
+                <h2 class="text-2xl font-bold text-slate-800 mb-2">Teşekkürler!</h2>
+                <p class="text-slate-600 text-sm mb-6">Cevaplarınız kaydedildi.</p>
+                
+                <a href="https://ktguven.netlify.app/calisma.html" class="block w-full bg-slate-100 hover:bg-slate-200 text-teal-700 font-semibold py-3 px-4 rounded-xl mb-6 transition">
+                    <i class="fa-solid fa-circle-info mr-2"></i> Çalışma Hakkında Bilgi
+                </a>
+
+                <button onclick="location.reload()" class="text-slate-400 text-sm underline">Yeni Anket</button>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- BOTTOM NAVIGATION -->
+    <nav id="bottomNav" class="bottom-nav hidden">
+        <button onclick="prevStep()" id="prevBtn" class="w-12 h-12 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center shadow-sm active:bg-slate-200">
+            <i class="fa-solid fa-arrow-left"></i>
+        </button>
+        
+        <!-- İLERLE BUTONU (Başlangıçta Disabled) -->
+        <button onclick="nextStep()" id="nextBtn" disabled class="btn-disabled flex-1 ml-4 font-bold h-12 rounded-xl shadow-lg flex items-center justify-center gap-2 active:scale-95 transition bg-teal-600 text-white">
+            <span>İlerle</span> <i class="fa-solid fa-arrow-right"></i>
+        </button>
+        
+        <button onclick="finishSurvey()" id="finishBtn" disabled class="btn-disabled hidden flex-1 ml-4 font-bold h-12 rounded-xl shadow-lg flex items-center justify-center gap-2 active:scale-95 transition bg-green-600 text-white">
+            <span>Kaydet</span> <i class="fa-solid fa-check"></i>
+        </button>
+    </nav>
+
+    <script>
+        // --- CONFIG ---
+        // !!! BURAYI KENDİ URL'NİZLE DEĞİŞTİRİN !!!
+        const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw4NjWDeuWh0W5RtO8H-VoITOe6O7S48XunbeqJsxlwHKtvBVyKnKquLytdncSTkYPBpw/exec";
+        const totalSteps = 7;
+        let currentStep = 0;
+
+        // --- DATA ---
+        const knowledgeQuestions = [
+            { id: 'k1', text: 'Yapay zeka kavramını duydum.' },
+            { id: 'k2', text: 'Günlük hayatta YZ kullanıldığını biliyorum.' },
+            { id: 'k3', text: 'YZ\'nin sınırları hakkında fikrim var.' },
+            { id: 'k4', text: 'YZ terimlerini duyunca anlarım.' }
+        ];
+
+        const trustQuestions = [
+            { id: 'q1', text: 'Hastalığım için <strong>en doğru</strong> karar verilir.' },
+            { id: 'q2', text: 'Kendimi <strong>güvende</strong> hissederim.' },
+            { id: 'q3', text: '<strong>İyiliğim</strong> üstün tutulur.' },
+            { id: 'q4', text: 'Kararı <strong>anlayabilirim</strong>.' },
+            { id: 'q5', text: 'Bu yöntemi <strong>kabul ederim</strong>.' }
+        ];
+
+        // --- RENDER ---
+        function createLikertHTML(id, text, prefix) {
+            return `
+                <div class="border-b border-slate-100 pb-4 last:border-0 group-question">
+                    <p class="text-slate-800 font-medium mb-3 text-base leading-tight">${text} <span class="text-red-400 text-xs hidden unans-mark">*</span></p>
+                    <div class="likert-container">
+                        <span class="text-[9px] text-slate-400 w-8 text-center leading-none">Hayır</span>
+                        ${[1,2,3,4,5].map(v => `
+                            <label class="likert-option">
+                                <input type="radio" name="${prefix}_${id}" value="${v}" onchange="checkValidation()">
+                                <span class="likert-label">${v}</span>
+                            </label>
+                        `).join('')}
+                        <span class="text-[9px] text-slate-400 w-8 text-center leading-none">Evet</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        function initSurvey() {
+            const kHTML = knowledgeQuestions.map(q => createLikertHTML(q.id, q.text, 'knowledge')).join('');
+            document.getElementById('knowledgeQuestions').innerHTML = kHTML;
+
+            ['s1', 's2', 's3', 's4'].forEach(prefix => {
+                const sHTML = trustQuestions.map(q => createLikertHTML(q.id, q.text, prefix)).join('');
+                document.getElementById(`scenario${prefix.replace('s','')}Questions`).innerHTML = sHTML;
+            });
+        }
+
+        // --- VALIDATION LOGIC (ZORUNLU ALAN KONTROLÜ) ---
+        function checkValidation() {
+            let isValid = true;
+            
+            if (currentStep === 1) { // Demographics
+                const gender = document.querySelector('input[name="gender"]:checked');
+                const edu = document.querySelector('input[name="education"]:checked');
+                const hist = document.querySelector('input[name="cancer_history"]:checked');
+                if (!gender || !edu || !hist) isValid = false;
+            } 
+            else if (currentStep === 2) { // Knowledge
+                knowledgeQuestions.forEach(q => {
+                    if (!document.querySelector(`input[name="knowledge_${q.id}"]:checked`)) isValid = false;
+                });
+            }
+            else if (currentStep >= 3 && currentStep <= 6) { // Scenarios
+                const prefix = `s${currentStep - 2}`; // s1, s2, s3, s4
+                trustQuestions.forEach(q => {
+                    if (!document.querySelector(`input[name="${prefix}_${q.id}"]:checked`)) isValid = false;
+                });
+            }
+
+            // Button Visuals
+            const nextBtn = document.getElementById('nextBtn');
+            const finishBtn = document.getElementById('finishBtn');
+
+            if (isValid) {
+                // Enable
+                nextBtn.disabled = false;
+                nextBtn.classList.remove('btn-disabled');
+                finishBtn.disabled = false;
+                finishBtn.classList.remove('btn-disabled');
+            } else {
+                // Disable
+                nextBtn.disabled = true;
+                nextBtn.classList.add('btn-disabled');
+                finishBtn.disabled = true;
+                finishBtn.classList.add('btn-disabled');
+            }
+
+            return isValid;
+        }
+
+        // --- SCROLL INDICATOR LOGIC ---
+        function checkScroll() {
+            const indicator = document.getElementById('scrollIndicator');
+            // Sayfanın en altına yakın mı? (100px tolerans)
+            if ((window.innerHeight + window.scrollY) >= document.body.offsetHeight - 100) {
+                indicator.classList.remove('visible');
+            } else {
+                indicator.classList.add('visible');
+            }
+        }
+        window.addEventListener('scroll', checkScroll);
+
+        // --- NAV LOGIC ---
+        function updateUI(step) {
+            // Update Progress
+            const percent = (step / (totalSteps)) * 100;
+            document.getElementById('progressBar').style.width = `${percent}%`;
+
+            // Update Header
+            const titles = ["Giriş", "Tanışma", "Bilgi", "Senaryo 1", "Senaryo 2", "Senaryo 3", "Senaryo 4", "Bitiş"];
+            document.getElementById('stepIndicator').innerText = titles[step] || "";
+
+            // Show Page
+            document.querySelectorAll('.step-content').forEach(el => el.classList.remove('active'));
+            document.getElementById(`step-${step}`).classList.add('active');
+            
+            // Reset Scroll
+            window.scrollTo(0, 0);
+
+            // Toggle Nav
+            const nav = document.getElementById('bottomNav');
+            const nextBtn = document.getElementById('nextBtn');
+            const finishBtn = document.getElementById('finishBtn');
+
+            if (step === 0 || step === 7) nav.classList.add('hidden');
+            else nav.classList.remove('hidden');
+
+            if (step === 1) document.getElementById('prevBtn').classList.add('opacity-0', 'pointer-events-none');
+            else document.getElementById('prevBtn').classList.remove('opacity-0', 'pointer-events-none');
+
+            // Toggle Next/Finish Buttons
+            if (step === 6) {
+                nextBtn.classList.add('hidden');
+                finishBtn.classList.remove('hidden');
+            } else {
+                nextBtn.classList.remove('hidden');
+                finishBtn.classList.add('hidden');
+            }
+
+            // Run Validation Check Immediately for the new page
+            checkValidation();
+
+            // Run Scroll Check after a slight delay (rendering)
+            setTimeout(checkScroll, 100);
+        }
+
+        function nextStep(forceIndex = null) {
+            if (forceIndex !== null) currentStep = forceIndex;
+            else currentStep++;
+            updateUI(currentStep);
+        }
+
+        function prevStep() {
+            if (currentStep > 0) currentStep--;
+            updateUI(currentStep);
+        }
+
+        // --- UTILS ---
+        function updateAgeDisplay(val) {
+            document.getElementById('ageDisplay').innerText = val;
+            document.getElementById('ageInput').value = val;
+        }
+        function adjustAge(delta) {
+            let val = parseInt(document.getElementById('ageInput').value) + delta;
+            if(val >= 18 && val <= 90) updateAgeDisplay(val);
+        }
+
+        // --- SUBMIT ---
+        function collectData() {
+            let data = new FormData();
+            data.append('Yas', document.getElementById('ageInput').value);
+            data.append('Cinsiyet', document.querySelector('input[name="gender"]:checked')?.value || "Bos");
+            data.append('Egitim', document.querySelector('input[name="education"]:checked')?.value || "Bos");
+            data.append('TedaviGecmisi', document.querySelector('input[name="cancer_history"]:checked')?.value || "Bos");
+
+            knowledgeQuestions.forEach(q => {
+                data.append(q.id, document.querySelector(`input[name="knowledge_${q.id}"]:checked`)?.value || "");
+            });
+
+            ['s1', 's2', 's3', 's4'].forEach(prefix => {
+                trustQuestions.forEach(q => {
+                    const headerName = `${prefix.toUpperCase()}_Q${q.id.replace('q','')}`;
+                    data.append(headerName, document.querySelector(`input[name="${prefix}_${q.id}"]:checked`)?.value || "");
+                });
+            });
+            return data;
+        }
+
+        function finishSurvey() {
+            const btn = document.getElementById('finishBtn');
+            btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i>';
+            btn.disabled = true;
+
+            fetch(GOOGLE_SCRIPT_URL, { method: "POST", body: collectData() })
+            .then(() => {
+                nextStep(7);
+            })
+            .catch(() => {
+                alert("Hata oluştu. İnternetinizi kontrol edin.");
+                btn.innerHTML = 'Tekrar Dene';
+                btn.disabled = false;
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initSurvey();
+            updateUI(0);
+        });
+    </script>
+</body>
+</html>
